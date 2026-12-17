@@ -2,7 +2,7 @@
 
 Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık mod kokpitinde birleştiren **Local-First** ve **PWA** destekli kişisel işletim sistemi.
 
-🔗 **Canlı Demo:** *(Vercel'de yayınladıktan sonra gerçek linki buraya ekle)*
+🔗 **Canlı Demo:** *(https://orbit-wheat-five.vercel.app)*
 
 ---
 
@@ -24,8 +24,8 @@ Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık 
 ## Ekran Görüntüleri
 
 <!-- Canlı siteden görselleri public/screenshots/ klasörüne ekleyince yorum satırını kaldır -->
-<!-- ![Orbit Kokpit](public/screenshots/cockpit.png) -->
-<!-- ![Orbit Birikimler](public/screenshots/finance.png) -->
+![Orbit Kokpit](public/screenshots/cockpit.png) 
+![Orbit Birikimler](public/screenshots/finance.png) 
 
 ---
 
