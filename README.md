@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Orbit — Kişisel Kontrol Merkezi
 
-## Getting Started
+Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık mod kokpitinde birleştiren **Local-First** ve **PWA** destekli kişisel işletim sistemi.
 
-First, run the development server:
+🔗 **Canlı Demo:** *(Vercel'de yayınladıktan sonra gerçek linki buraya ekle)*
+
+---
+
+## Öne Çıkan Özellikler
+
+* **Bento Kokpit (`/`):** Toplam net varlık, gerçekçi aylık serbest bütçe, saat sırasına göre dizili günün blokları, kategori bazlı harcama dağılımı, günlük rutinler, enerji skoru ve akıllı uyarılar.
+* **Planlama & Odak (`/planner`):** Zaman bloğu oluşturma/tamamlama, planlanan ve gerçekleşen odak takibi ile Web Audio API (yağmur, beyaz gürültü vb.) destekli tam ekran odak sayacı.
+* **Alışkanlıklar & Enerji (`/habits`):** 12 haftalık aktivite ısı haritası (heatmap), son 7 gün hızlı işaretleme, seri (streak) sayacı ve günlük enerji kaydı.
+* **Birikimler & Nakit Akışı (`/finance`):**
+  * **Canlı Kurlar (`/api/rates`):** USD, EUR ve Gram Altın kurlarını API anahtarı gerektirmeden çeker ve net varlığı anlık günceller.
+  * **Güvenli CSV Banka Ekstresi İçe Aktarma:** Banka şifresi istemez; yüklenen `.csv` ekstresini %100 tarayıcı içinde ayrıştırıp otomatik kategorize eder.
+  * **Düzenli Ödemeler & Kumbara:** Sabit giderler, kumbara hedefleri ve *"Ne Olurdu?"* 12 aylık gerçekçi varlık projeksiyonu.
+* **Doğal Dil Komut Paleti (`Ctrl + K`):** `-250 kahve #yemek` veya `Yarın 15:00 React çalış 2s #yazilim` gibi doğal dil komutlarıyla saniyeler içinde kayıt ekleme.
+* **Gizlilik & Veri Taşınabilirliği:** Tek tıkla tüm tutarları maskeleme (`₺ •••••`), JSON tam yedekleme/geri yükleme ve `.ics` takvim dışa aktarma.
+* **Mobil & PWA Desteği:** Yüzen mobil alt dock, ortada hızlı ekle (`+`) butonu ve telefona tam ekran uygulama olarak kurulabilme (`manifest.ts`).
+
+---
+
+## Ekran Görüntüleri
+
+<!-- Canlı siteden görselleri public/screenshots/ klasörüne ekleyince yorum satırını kaldır -->
+<!-- ![Orbit Kokpit](public/screenshots/cockpit.png) -->
+<!-- ![Orbit Birikimler](public/screenshots/finance.png) -->
+
+---
+
+## Mimari & Güvenlik Yaklaşımı
+
+* **Local-First:** Tüm veriler `Zustand` + `localStorage` üzerinden yalnızca kullanıcının cihazında saklanır. Üyelik gerektirmeden sıfır gecikmeyle çalışır.
+* **Tarayıcı İçi İşleme:** Banka ekstreleri (`.csv`) ve yedek dosyaları (`.json`) hiçbir sunucuya gönderilmeden doğrudan tarayıcıda işlenir.
+* **Yerel Saat & Doğrulanmış Hesaplama:** Gece yarısı UTC kaymalarını önlemek için yerel tarih yardımcıları, tek merkezi finans motoru ve Vitest birim testleri kullanılır.
+
+---
+
+## Teknoloji Yığını
+
+* **Framework:** Next.js 16 (App Router) & React 19
+* **Dil:** TypeScript
+* **Stil & UI:** Tailwind CSS v4, shadcn/ui, Lucide React
+* **Durum Yönetimi:** Zustand (`persist`)
+* **Grafikler:** Recharts
+* **Test:** Vitest
+* **Ses:** Web Audio API
+
+---
+
+## Kurulum, Test ve Çalıştırma
 
 ```bash
+git clone https://github.com/hayatiseymen/orbit.git
+cd orbit
+npm install
+npm test
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
