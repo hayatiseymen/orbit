@@ -8,6 +8,7 @@ import {
   Circle,
   Clock,
   Pause,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
@@ -22,6 +23,14 @@ import { formatCategoryLabel } from '@/lib/alerts';
 import { TimeBlock } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -50,6 +59,13 @@ const SOUND_OPTIONS: { value: AmbientSound; label: string }[] = [
   { value: 'ambient', label: 'Uzay / Pad' },
 ];
 
+function toTimeInputValue(iso: string): string {
+  const d = new Date(iso);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 export default function PlannerPage() {
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -57,14 +73,27 @@ export default function PlannerPage() {
     () => false
   );
 
-  const { timeBlocks, addTimeBlock, toggleBlockComplete, deleteTimeBlock, addFocusMinutes } =
-    useOrbitStore();
+  const {
+    timeBlocks,
+    addTimeBlock,
+    updateTimeBlock,
+    toggleBlockComplete,
+    deleteTimeBlock,
+    addFocusMinutes,
+  } = useOrbitStore();
 
   // Yeni blok formu
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('yazilim');
   const [startHour, setStartHour] = useState('16:00');
   const [endHour, setEndHour] = useState('17:30');
+
+  // Düzenleme penceresi state
+  const [editingBlock, setEditingBlock] = useState<TimeBlock | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCategory, setEditCategory] = useState('yazilim');
+  const [editStartHour, setEditStartHour] = useState('16:00');
+  const [editEndHour, setEditEndHour] = useState('17:30');
 
   // Odak modu state
   const [activeBlock, setActiveBlock] = useState<TimeBlock | null>(null);
@@ -135,6 +164,42 @@ export default function PlannerPage() {
     });
 
     setTitle('');
+  };
+
+  const openEditBlock = (block: TimeBlock) => {
+    setEditingBlock(block);
+    setEditTitle(block.title);
+    setEditCategory(
+      CATEGORIES.some((c) => c.value === block.category) ? block.category : 'genel'
+    );
+    setEditStartHour(toTimeInputValue(block.startTime));
+    setEditEndHour(toTimeInputValue(block.endTime));
+  };
+
+  const handleSaveEditBlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBlock || !editTitle.trim()) return;
+
+    const [sh, sm] = editStartHour.split(':').map(Number);
+    const [eh, em] = editEndHour.split(':').map(Number);
+
+    const baseDate = new Date(editingBlock.startTime);
+    const start = new Date(baseDate);
+    start.setHours(sh, sm, 0, 0);
+    const end = new Date(baseDate);
+    end.setHours(eh, em, 0, 0);
+
+    if (end <= start) {
+      end.setHours(start.getHours() + 1);
+    }
+
+    updateTimeBlock(editingBlock.id, {
+      title: editTitle.trim(),
+      category: editCategory,
+      startTime: start.toISOString(),
+      endTime: end.toISOString(),
+    });
+    setEditingBlock(null);
   };
 
   const openFocusMode = (block: TimeBlock) => {
@@ -336,7 +401,7 @@ export default function PlannerPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
                     <Button
                       size="sm"
                       variant="outline"
@@ -349,7 +414,17 @@ export default function PlannerPage() {
                     <Button
                       size="icon"
                       variant="ghost"
+                      onClick={() => openEditBlock(block)}
+                      aria-label="Zaman bloğunu düzenle"
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
                       onClick={() => deleteTimeBlock(block.id)}
+                      aria-label="Zaman bloğunu sil"
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -361,6 +436,79 @@ export default function PlannerPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Zaman Bloğu Düzenleme Penceresi */}
+      <Dialog
+        open={editingBlock !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingBlock(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Zaman Bloğunu Düzenle</DialogTitle>
+            <DialogDescription>
+              Bloğun başlığını, kategorisini veya saat aralığını güncelle.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEditBlock} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">Başlık</label>
+              <Input
+                placeholder="Görev başlığı"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">Kategori</label>
+              <Select value={editCategory} onValueChange={setEditCategory}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs text-muted-foreground">Başlangıç</label>
+                <Input
+                  type="time"
+                  value={editStartHour}
+                  onChange={(e) => setEditStartHour(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs text-muted-foreground">Bitiş</label>
+                <Input
+                  type="time"
+                  value={editEndHour}
+                  onChange={(e) => setEditEndHour(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingBlock(null)}
+              >
+                Vazgeç
+              </Button>
+              <Button type="submit">Değişiklikleri Kaydet</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Tam Ekran Odak Modu (Focus Overlay) */}
       {activeBlock && (

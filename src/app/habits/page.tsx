@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   Flame,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -13,8 +14,17 @@ import {
 } from 'lucide-react';
 import { useOrbitStore } from '@/store/useOrbitStore';
 import { calculateHabitStreak, getLocalDateStr } from '@/lib/alerts';
+import { Habit } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -46,8 +56,15 @@ function shortDayLabel(iso: string): string {
 }
 
 function HabitsContent() {
-  const { habits, checkins, addHabit, deleteHabit, toggleHabitDate, setDailyEnergy } =
-    useOrbitStore();
+  const {
+    habits,
+    checkins,
+    addHabit,
+    updateHabit,
+    deleteHabit,
+    toggleHabitDate,
+    setDailyEnergy,
+  } = useOrbitStore();
 
   const todayStr = getLocalDateStr();
   const todayCheckin = checkins.find((c) => c.date === todayStr);
@@ -56,6 +73,12 @@ function HabitsContent() {
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLOR_PRESETS[0]);
   const [targetPerWeek, setTargetPerWeek] = useState(7);
+
+  // Düzenleme penceresi state
+  const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editColor, setEditColor] = useState(COLOR_PRESETS[0]);
+  const [editTargetPerWeek, setEditTargetPerWeek] = useState(7);
 
   // Enerji notu formu
   const [energyScore, setEnergyScore] = useState<1 | 2 | 3 | 4 | 5>(
@@ -82,6 +105,24 @@ function HabitsContent() {
       targetPerWeek,
     });
     setName('');
+  };
+
+  const openEditHabit = (habit: Habit) => {
+    setEditingHabitId(habit.id);
+    setEditName(habit.name);
+    setEditColor(habit.color);
+    setEditTargetPerWeek(habit.targetPerWeek);
+  };
+
+  const handleSaveEditHabit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingHabitId || !editName.trim()) return;
+    updateHabit(editingHabitId, {
+      name: editName.trim(),
+      color: editColor,
+      targetPerWeek: editTargetPerWeek,
+    });
+    setEditingHabitId(null);
   };
 
   const handleSaveEnergy = (e: React.FormEvent) => {
@@ -235,15 +276,25 @@ function HabitsContent() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="gap-1 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline" className="gap-1 text-xs mr-1">
                           <Flame className="h-3 w-3 text-amber-400" />
                           {streak} gün
                         </Badge>
                         <Button
                           size="icon"
                           variant="ghost"
+                          onClick={() => openEditHabit(habit)}
+                          aria-label="Alışkanlığı düzenle"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
                           onClick={() => deleteHabit(habit.id)}
+                          aria-label="Alışkanlığı sil"
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -406,6 +457,77 @@ function HabitsContent() {
           </Card>
         </div>
       </div>
+
+      {/* Alışkanlık Düzenleme Penceresi */}
+      <Dialog
+        open={editingHabitId !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingHabitId(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Alışkanlığı Düzenle</DialogTitle>
+            <DialogDescription>
+              Alışkanlığın adını, haftalık hedefini veya rengini güncelle.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEditHabit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">Alışkanlık Adı</label>
+              <Input
+                placeholder="Alışkanlık adı"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">
+                Haftalık Hedef: {editTargetPerWeek} gün
+              </label>
+              <input
+                type="range"
+                min={1}
+                max={7}
+                value={editTargetPerWeek}
+                onChange={(e) => setEditTargetPerWeek(Number(e.target.value))}
+                className="w-full accent-primary h-1.5 cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs text-muted-foreground">Renk</label>
+              <div className="flex items-center gap-2">
+                {COLOR_PRESETS.map((c) => (
+                  <button
+                    type="button"
+                    key={c}
+                    onClick={() => setEditColor(c)}
+                    className={`h-6 w-6 rounded-full transition-transform ${
+                      editColor === c
+                        ? 'scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-background'
+                        : ''
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingHabitId(null)}
+              >
+                Vazgeç
+              </Button>
+              <Button type="submit">Değişiklikleri Kaydet</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

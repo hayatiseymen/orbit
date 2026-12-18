@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -18,8 +18,11 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Trash2,
+  Undo2,
   Upload,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useOrbitStore } from '@/store/useOrbitStore';
 import { getSmartAlerts } from '@/lib/alerts';
@@ -29,6 +32,14 @@ import { CommandPalette } from '@/components/layout/CommandPalette';
 import { OrbitLogo } from '@/components/layout/OrbitLogo';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,6 +73,7 @@ const RANGES: { value: TimeRange; label: string }[] = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const mounted = useSyncExternalStore(
@@ -71,6 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const {
+    isDemoMode,
     privacyBlur,
     togglePrivacyBlur,
     timeRange,
@@ -83,13 +96,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     assets,
     goals,
     timeBlocks,
+    undoItem,
+    undoLastDelete,
+    clearUndo,
     importBackup,
+    clearAllData,
     resetDemoData,
   } = useOrbitStore();
+
+  useEffect(() => {
+    if (!undoItem) return;
+    const timer = setTimeout(() => {
+      clearUndo();
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [undoItem, clearUndo]);
 
   const alerts = mounted
     ? getSmartAlerts({ transactions, recurringRules, habits, timeBlocks })
     : [];
+
+  const modeLabel = mounted
+    ? isDemoMode
+      ? 'Demo Modu'
+      : 'Kişisel Veri'
+    : 'Local-First';
+
+  const demoActionLabel =
+    mounted && !isDemoMode ? 'Demo Verilerini Yükle' : 'Demo Verilerini Sıfırla';
 
   const handleExportJSON = () => {
     exportOrbitJSON({
@@ -116,6 +150,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleConfirmClearAll = () => {
+    clearAllData();
+    setClearDialogOpen(false);
   };
 
   return (
@@ -164,7 +203,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between px-2 pb-1 text-xs text-muted-foreground">
             <span>Veri Modu</span>
             <Badge variant="secondary" className="text-[11px]">
-              Local-First
+              {modeLabel}
             </Badge>
           </div>
           <Button
@@ -201,7 +240,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="w-full justify-start text-xs text-muted-foreground hover:text-foreground h-8"
           >
             <RotateCcw className="h-3.5 w-3.5 mr-2" />
-            Demo Verilerini Sıfırla
+            {demoActionLabel}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setClearDialogOpen(true)}
+            className="w-full justify-start text-xs text-destructive/80 hover:text-destructive hover:bg-destructive/10 h-8"
+          >
+            <Trash2 className="h-3.5 w-3.5 mr-2" />
+            Boş Başla (Tümünü Temizle)
           </Button>
         </div>
       </aside>
@@ -313,7 +361,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Mobil Araçlar Menüsü (JSON / ICS / Sıfırla) */}
+            {/* Mobil Araçlar Menüsü (JSON / ICS / Sıfırla / Boş Başla) */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="h-8 w-8 md:hidden">
@@ -324,7 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuLabel className="flex items-center justify-between text-xs">
                   <span>Veri & Yedekleme</span>
                   <Badge variant="secondary" className="text-[10px]">
-                    Local-First
+                    {modeLabel}
                   </Badge>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -349,7 +397,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={resetDemoData} className="text-xs gap-2">
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Demo Verilerini Sıfırla
+                  {demoActionLabel}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setClearDialogOpen(true)}
+                  className="text-xs gap-2 text-destructive focus:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Boş Başla (Tümünü Temizle)
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -361,6 +416,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* Global Geri Al (Undo) Bildirimi */}
+      {undoItem && (
+        <div className="fixed bottom-24 md:bottom-6 right-4 left-4 md:left-auto z-50 flex justify-center md:justify-end pointer-events-none">
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto flex items-center gap-3 rounded-xl border border-border/80 bg-card/95 backdrop-blur-xl px-4 py-2.5 shadow-2xl shadow-black/40 max-w-md"
+          >
+            <span className="text-xs sm:text-sm font-medium truncate">
+              {undoItem.label}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={undoLastDelete}
+              className="h-7 px-2.5 text-xs gap-1.5 shrink-0"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              Geri Al
+            </Button>
+            <button
+              type="button"
+              onClick={clearUndo}
+              aria-label="Bildirimi kapat"
+              className="text-muted-foreground hover:text-foreground p-1 rounded-md transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Tüm Verileri Temizle Onay Penceresi */}
+      <Dialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tüm verileri temizleyip boş başla?</DialogTitle>
+            <DialogDescription>
+              Mevcut tüm işlemler, varlıklar, zaman blokları, alışkanlıklar ve birikim
+              hedefleri silinecek. İstersen önce JSON yedek alabilir veya daha sonra
+              Demo Verilerini Yükle seçeneğini kullanabilirsin.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setClearDialogOpen(false)}>
+              Vazgeç
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmClearAll}>
+              Evet, Boş Başla
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Premium Yüzen Mobil Alt Dock */}
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none">

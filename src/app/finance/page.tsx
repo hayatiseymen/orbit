@@ -7,6 +7,7 @@ import {
   Coins,
   Download,
   FileSpreadsheet,
+  Pencil,
   PiggyBank,
   Plus,
   RefreshCw,
@@ -39,9 +40,17 @@ import {
   getLocalDateStr,
 } from '@/lib/alerts';
 import { downloadSampleBankCSV, parseBankStatementCSV } from '@/lib/csv-import';
-import { AssetType, CurrencyCode } from '@/types';
+import { AssetType, CurrencyCode, Transaction } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -95,6 +104,7 @@ function FinanceContent() {
     deleteAsset,
     addTransaction,
     addTransactionsBulk,
+    updateTransaction,
     deleteTransaction,
     addRecurringRule,
     deleteRecurringRule,
@@ -116,7 +126,17 @@ function FinanceContent() {
   const [txCategory, setTxCategory] = useState('Yemek');
   const [txAmount, setTxAmount] = useState('');
   const [txDesc, setTxDesc] = useState('');
+  const [txDate, setTxDate] = useState(() => getLocalDateStr());
+  const [txAccountId, setTxAccountId] = useState<string>('none');
   const [txFilter, setTxFilter] = useState<'all' | 'income' | 'expense'>('all');
+
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
+  const [editType, setEditType] = useState<'income' | 'expense'>('expense');
+  const [editCategory, setEditCategory] = useState('');
+  const [editAmount, setEditAmount] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editAccountId, setEditAccountId] = useState<string>('none');
 
   const [recTitle, setRecTitle] = useState('');
   const [recType, setRecType] = useState<'income' | 'expense'>('expense');
@@ -161,7 +181,18 @@ function FinanceContent() {
     };
   }, [ratesUpdatedAt, setLiveRates]);
 
-  const todayStr = getLocalDateStr();
+  const tryAccounts = assets.filter((a) => a.currency === 'TRY');
+  const assetNameMap = new Map(assets.map((a) => [a.id, a.name]));
+
+  const effectiveTxAccountId =
+    txAccountId !== 'none' && tryAccounts.some((a) => a.id === txAccountId)
+      ? txAccountId
+      : 'none';
+
+  const effectiveEditAccountId =
+    editAccountId !== 'none' && tryAccounts.some((a) => a.id === editAccountId)
+      ? editAccountId
+      : 'none';
 
   // Ortak finans özeti (Kokpit ile birebir aynı hesaplama)
   const netWorth = calculateNetWorthTRY(assets, rates);
@@ -219,10 +250,38 @@ function FinanceContent() {
       category: txCategory.trim(),
       amount: num,
       description: txDesc.trim() || undefined,
-      txDate: todayStr,
+      txDate: txDate || getLocalDateStr(),
+      accountId: effectiveTxAccountId === 'none' ? undefined : effectiveTxAccountId,
     });
     setTxAmount('');
     setTxDesc('');
+  };
+
+  const openEditTransaction = (tx: Transaction) => {
+    setEditingTxId(tx.id);
+    setEditType(tx.type);
+    setEditCategory(tx.category);
+    setEditAmount(String(tx.amount));
+    setEditDesc(tx.description ?? '');
+    setEditDate(tx.txDate);
+    setEditAccountId(tx.accountId ?? 'none');
+  };
+
+  const handleSaveEditTransaction = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTxId) return;
+    const num = Number(editAmount);
+    if (!editCategory.trim() || !num || num <= 0) return;
+
+    updateTransaction(editingTxId, {
+      type: editType,
+      category: editCategory.trim(),
+      amount: num,
+      description: editDesc.trim() || undefined,
+      txDate: editDate || getLocalDateStr(),
+      accountId: effectiveEditAccountId === 'none' ? undefined : effectiveEditAccountId,
+    });
+    setEditingTxId(null);
   };
 
   const handleCSVUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -668,12 +727,33 @@ function FinanceContent() {
                     value={txCategory}
                     onChange={(e) => setTxCategory(e.target.value)}
                   />
-                  <Input
-                    type="number"
-                    placeholder="Tutar (₺)"
-                    value={txAmount}
-                    onChange={(e) => setTxAmount(e.target.value)}
-                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      placeholder="Tutar (₺)"
+                      value={txAmount}
+                      onChange={(e) => setTxAmount(e.target.value)}
+                    />
+                    <Input
+                      type="date"
+                      value={txDate}
+                      onChange={(e) => setTxDate(e.target.value)}
+                    />
+                  </div>
+                  <Select value={effectiveTxAccountId} onValueChange={setTxAccountId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="TL Hesabı (opsiyonel)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Hesap bağlama (bakiyeyi etkileme)</SelectItem>
+                      {tryAccounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>
+                          {acc.name} ({formatTRY(acc.amount, privacyBlur)})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Input
                     placeholder="Açıklama (opsiyonel)"
                     value={txDesc}
@@ -716,55 +796,78 @@ function FinanceContent() {
                     Seçili aralıkta ({rangeLabel}) işlem kaydı bulunmuyor.
                   </p>
                 ) : (
-                  filteredTransactions.map((tx) => (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between p-3 rounded-lg border border-border/60 bg-background/50"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
-                            tx.type === 'income'
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-rose-500/15 text-rose-400'
-                          }`}
-                        >
-                          {tx.type === 'income' ? (
-                            <ArrowDownLeft className="h-4 w-4" />
-                          ) : (
-                            <ArrowUpRight className="h-4 w-4" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">
-                            {tx.description || tx.category}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {tx.category} • {tx.txDate}
-                          </p>
-                        </div>
-                      </div>
+                  filteredTransactions.map((tx) => {
+                    const linkedAccountName = tx.accountId
+                      ? assetNameMap.get(tx.accountId)
+                      : undefined;
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span
-                          className={`text-sm font-semibold ${
-                            tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'
-                          }`}
-                        >
-                          {tx.type === 'income' ? '+' : '-'}
-                          {formatTRY(tx.amount, privacyBlur)}
-                        </span>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => deleteTransaction(tx.id)}
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                    return (
+                      <div
+                        key={tx.id}
+                        className="flex items-center justify-between p-3 rounded-lg border border-border/60 bg-background/50 gap-2"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
+                              tx.type === 'income'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-400'
+                            }`}
+                          >
+                            {tx.type === 'income' ? (
+                              <ArrowDownLeft className="h-4 w-4" />
+                            ) : (
+                              <ArrowUpRight className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">
+                              {tx.description || tx.category}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                              <span>
+                                {tx.category} • {tx.txDate}
+                              </span>
+                              {linkedAccountName && (
+                                <Badge variant="secondary" className="text-[10px] py-0 h-4">
+                                  {linkedAccountName}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`text-sm font-semibold mr-1 ${
+                              tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'
+                            }`}
+                          >
+                            {tx.type === 'income' ? '+' : '-'}
+                            {formatTRY(tx.amount, privacyBlur)}
+                          </span>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEditTransaction(tx)}
+                            aria-label="İşlemi düzenle"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => deleteTransaction(tx.id)}
+                            aria-label="İşlemi sil"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
@@ -1058,6 +1161,90 @@ function FinanceContent() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* İşlem Düzenleme Penceresi */}
+      <Dialog
+        open={editingTxId !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingTxId(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>İşlemi Düzenle</DialogTitle>
+            <DialogDescription>
+              Tutar, tür veya bağlı TL hesabı değişirse hesap bakiyesi otomatik güncellenir.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEditTransaction} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={editType === 'expense' ? 'default' : 'outline'}
+                onClick={() => setEditType('expense')}
+                className="text-xs"
+              >
+                Gider (-)
+              </Button>
+              <Button
+                type="button"
+                variant={editType === 'income' ? 'default' : 'outline'}
+                onClick={() => setEditType('income')}
+                className="text-xs"
+              >
+                Gelir (+)
+              </Button>
+            </div>
+            <Input
+              placeholder="Kategori"
+              value={editCategory}
+              onChange={(e) => setEditCategory(e.target.value)}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="Tutar (₺)"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+              />
+              <Input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+              />
+            </div>
+            <Select value={effectiveEditAccountId} onValueChange={setEditAccountId}>
+              <SelectTrigger>
+                <SelectValue placeholder="TL Hesabı (opsiyonel)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Hesap bağlama (bakiyeyi etkileme)</SelectItem>
+                {tryAccounts.map((acc) => (
+                  <SelectItem key={acc.id} value={acc.id}>
+                    {acc.name} ({formatTRY(acc.amount, privacyBlur)})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              placeholder="Açıklama (opsiyonel)"
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+            />
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingTxId(null)}
+              >
+                Vazgeç
+              </Button>
+              <Button type="submit">Değişiklikleri Kaydet</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
