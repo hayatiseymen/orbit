@@ -112,6 +112,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [undoItem, clearUndo]);
 
+  useEffect(() => {
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
+
   const alerts = mounted
     ? getSmartAlerts({ transactions, recurringRules, habits, timeBlocks })
     : [];
