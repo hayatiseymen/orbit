@@ -1,5 +1,6 @@
 import { TimeBlock, Transaction } from '@/types';
 import { getLocalDateStr } from '@/lib/alerts';
+import { parseLocalizedNumber } from '@/lib/parse-amount';
 
 export type ParsedCommand =
   | {
@@ -25,12 +26,12 @@ export function parseQuickInput(raw: string): ParsedCommand | null {
   const today = new Date();
   const todayStr = getLocalDateStr(today);
 
-  // 1. Finans komutu: "+5000 freelance #gelir" veya "-250 kahve #yemek"
-  const financeMatch = input.match(/^([+-])\s*(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  // 1. Finans komutu: "+5000 freelance #gelir" veya "-1.250 kira #barınma"
+  const financeMatch = input.match(/^([+-])\s*(\d+(?:[.,]\d+)*)\s*(.*)$/);
   if (financeMatch) {
     const sign = financeMatch[1];
-    const amount = Number(financeMatch[2].replace(',', '.'));
-    if (!amount || amount <= 0) return null;
+    const amount = parseLocalizedNumber(financeMatch[2]);
+    if (!amount || Number.isNaN(amount) || amount <= 0) return null;
 
     let rest = financeMatch[3].trim();
     const tagMatch = rest.match(/#([\p{L}\d_-]+)/u);

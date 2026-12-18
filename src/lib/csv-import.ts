@@ -1,4 +1,5 @@
 import { Transaction } from '@/types';
+import { parseLocalizedNumber } from '@/lib/parse-amount';
 
 function guessCategory(description: string, isIncome: boolean): string {
   const lower = description.toLocaleLowerCase('tr-TR');
@@ -60,30 +61,35 @@ function guessCategory(description: string, isIncome: boolean): string {
   return 'Genel';
 }
 
-function parseLocalizedNumber(raw: string): number {
-  const cleaned = raw.replace(/[₺TLtl\s"]/g, '');
-  // "1.250,50" -> "1250.50"
-  if (cleaned.includes(',') && cleaned.includes('.')) {
-    return Number(cleaned.replace(/\./g, '').replace(',', '.'));
+function buildValidDateStr(year: number, month: number, day: number): string | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const check = new Date(year, month - 1, day);
+  if (
+    check.getFullYear() !== year ||
+    check.getMonth() !== month - 1 ||
+    check.getDate() !== day
+  ) {
+    return null;
   }
-  if (cleaned.includes(',')) {
-    return Number(cleaned.replace(',', '.'));
-  }
-  return Number(cleaned);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-function normalizeDate(raw: string): string {
+export function normalizeDate(raw: string): string | null {
   const trimmed = raw.trim().replace(/"/g, '');
-  // DD.MM.YYYY veya DD/MM/YYYY -> YYYY-MM-DD
-  const trMatch = trimmed.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/);
+
+  // D.M.YYYY, DD.MM.YYYY, D/M/YYYY veya DD-MM-YYYY -> YYYY-MM-DD
+  const trMatch = trimmed.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
   if (trMatch) {
-    return `${trMatch[3]}-${trMatch[2]}-${trMatch[1]}`;
+    return buildValidDateStr(Number(trMatch[3]), Number(trMatch[2]), Number(trMatch[1]));
   }
-  // YYYY-MM-DD
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return trimmed;
+
+  // YYYY-M-D veya YYYY-MM-DD
+  const isoMatch = trimmed.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+  if (isoMatch) {
+    return buildValidDateStr(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
   }
-  return new Date().toISOString().split('T')[0];
+
+  return null;
 }
 
 export function parseBankStatementCSV(csvText: string): Omit<Transaction, 'id'>[] {
@@ -105,6 +111,8 @@ export function parseBankStatementCSV(csvText: string): Omit<Transaction, 'id'>[
     if (i === 0 && /tarih|date|açıklama|tutar/i.test(lines[i])) continue;
 
     const txDate = normalizeDate(cols[0]);
+    if (!txDate) continue;
+
     const description = cols[1] || 'Banka İşlemi';
     const rawAmount = parseLocalizedNumber(cols[2]);
     const customCategory = cols[3];
