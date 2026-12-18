@@ -4,7 +4,7 @@
 
 Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık mod kokpitinde birleştiren **Local-First** ve **PWA** destekli kişisel işletim sistemi.
 
-🔗 **Canlı Demo:** *(https://orbit-wheat-five.vercel.app)*
+🔗 **Canlı Demo:** [https://orbit-wheat-five.vercel.app](https://orbit-wheat-five.vercel.app)
 
 ---
 
@@ -19,8 +19,9 @@ Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık 
   * **Düzenli Ödemeler & Kumbara:** Sabit giderler, kumbara hedefleri ve *"Ne Olurdu?"* 12 aylık gerçekçi varlık projeksiyonu.
 * **Doğal Dil Komut Paleti (`Ctrl + K`):** `-250 kahve #yemek` veya `Yarın 15:00 React çalış 2s #yazilim` gibi doğal dil komutlarıyla saniyeler içinde kayıt ekleme.
 * **Gizlilik & Veri Taşınabilirliği:** Tek tıkla tüm tutarları maskeleme (`₺ •••••`), JSON tam yedekleme/geri yükleme ve `.ics` takvim dışa aktarma.
-* **Mobil & PWA Desteği:** Yüzen mobil alt dock, ortada hızlı ekle (`+`) butonu ve telefona tam ekran uygulama olarak kurulabilme (`manifest.ts`).
+* **Mobil & PWA Desteği:** Yüzen mobil alt dock, ortada hızlı ekle (`+`) butonu, telefona kurulabilme (`manifest.ts`) ve Service Worker (`public/sw.js`) ile çevrimdışı açılma desteği.
 
+* **Günlük Kullanım & Veri Bütünlüğü (v1.1):** İşlemlerde tarih ve TL hesap bağlantısı (otomatik bakiye senkronizasyonu), işlem/zaman bloğu/alışkanlık düzenleme pencereleri, global **Geri Al (Undo)** ve **Boş Başla / Demo Modu** ayrımı.
 ---
 
 ## Ekran Görüntüleri
@@ -48,6 +49,8 @@ Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık 
 * **Grafikler:** Recharts
 * **Test:** Vitest
 * **Ses:** Web Audio API
+* **PWA / Offline:** Service Worker (`public/sw.js`) & Web App Manifest
+* **CI:** GitHub Actions (`lint`, `test`, `build`)
 
 ---
 
