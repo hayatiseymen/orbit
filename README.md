@@ -20,13 +20,12 @@ Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık 
 * **Doğal Dil Komut Paleti (`Ctrl + K`):** `-250 kahve #yemek` veya `Yarın 15:00 React çalış 2s #yazilim` gibi doğal dil komutlarıyla saniyeler içinde kayıt ekleme.
 * **Gizlilik & Veri Taşınabilirliği:** Tek tıkla tüm tutarları maskeleme (`₺ •••••`), JSON tam yedekleme/geri yükleme ve `.ics` takvim dışa aktarma.
 * **Mobil & PWA Desteği:** Yüzen mobil alt dock, ortada hızlı ekle (`+`) butonu, telefona kurulabilme (`manifest.ts`) ve Service Worker (`public/sw.js`) ile çevrimdışı açılma desteği.
-
 * **Günlük Kullanım & Veri Bütünlüğü (v1.1):** İşlemlerde tarih ve TL hesap bağlantısı (otomatik bakiye senkronizasyonu), işlem/zaman bloğu/alışkanlık düzenleme pencereleri, global **Geri Al (Undo)** ve **Boş Başla / Demo Modu** ayrımı.
+
 ---
 
 ## Ekran Görüntüleri
 
-<!-- Canlı siteden görselleri public/screenshots/ klasörüne ekleyince yorum satırını kaldır -->
 ![Orbit Kokpit](public/screenshots/cockpit.png) 
 ![Orbit Birikimler](public/screenshots/finance.png) 
 
