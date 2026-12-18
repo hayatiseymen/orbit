@@ -42,6 +42,7 @@ export interface Transaction {
   amount: number;
   description?: string;
   txDate: string; // 'YYYY-MM-DD'
+  accountId?: string;
 }
 
 export interface RecurringRule {
