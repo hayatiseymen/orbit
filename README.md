@@ -1,5 +1,7 @@
 # Orbit — Kişisel Kontrol Merkezi
 
+[![CI](https://github.com/hayatiseymen/orbit/actions/workflows/ci.yml/badge.svg)](https://github.com/hayatiseymen/orbit/actions/workflows/ci.yml)
+
 Planlama, alışkanlık takibi ve kişisel finans yönetimini tek bir karanlık mod kokpitinde birleştiren **Local-First** ve **PWA** destekli kişisel işletim sistemi.
 
 🔗 **Canlı Demo:** *(https://orbit-wheat-five.vercel.app)*
