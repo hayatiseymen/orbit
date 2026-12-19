@@ -367,12 +367,19 @@ export const useOrbitStore = create<OrbitState>()(
         })),
 
       importBackup: (payload) =>
-        set((s) => ({
-          ...migrateOrbitState(payload),
-          isDemoMode: false,
-          rates: { ...DEMO_RATES, ...(payload.rates ?? s.rates) },
-          undoItem: null,
-        })),
+        set((s) => {
+          // Arayüz tercihleri (gizlilik maskesi, zaman aralığı) yedekten etkilenmez
+          const { privacyBlur: _blur, timeRange: _range, ...data } =
+            migrateOrbitState(payload);
+          void _blur;
+          void _range;
+          return {
+            ...data,
+            isDemoMode: false,
+            rates: { ...DEMO_RATES, ...(payload.rates ?? s.rates) },
+            undoItem: null,
+          };
+        }),
 
       clearAllData: () =>
         set((s) => ({

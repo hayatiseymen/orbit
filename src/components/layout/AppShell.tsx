@@ -25,8 +25,9 @@ import {
   X,
 } from 'lucide-react';
 import { useOrbitStore } from '@/store/useOrbitStore';
+import type { OrbitBackupPayload } from '@/lib/export';
 import { getSmartAlerts } from '@/lib/alerts';
-import { exportOrbitJSON, exportTimeBlocksICS, parseOrbitBackup } from '@/lib/export';
+import { exportOrbitJSON, exportTimeBlocksICS, validateOrbitBackup } from '@/lib/export';
 import { TimeRange } from '@/types';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { OrbitLogo } from '@/components/layout/OrbitLogo';
@@ -74,6 +75,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
+  const [demoDialogOpen, setDemoDialogOpen] = useState(false);
+  const [pendingImport, setPendingImport] = useState<OrbitBackupPayload | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const mounted = useSyncExternalStore(
@@ -149,13 +153,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const parsed = parseOrbitBackup(String(reader.result ?? ''));
-      if (parsed) {
-        importBackup(parsed);
+      const result = validateOrbitBackup(String(reader.result ?? ''));
+      if (result.ok) {
+        setPendingImport(result.payload);
+      } else {
+        setImportError(result.error);
       }
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleConfirmImport = () => {
+    if (pendingImport) importBackup(pendingImport);
+    setPendingImport(null);
+  };
+
+  const handleConfirmDemo = () => {
+    resetDemoData();
+    setDemoDialogOpen(false);
   };
 
   const handleConfirmClearAll = () => {
@@ -242,7 +258,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={resetDemoData}
+            onClick={() => setDemoDialogOpen(true)}
             className="w-full justify-start text-xs text-muted-foreground hover:text-foreground h-8"
           >
             <RotateCcw className="h-3.5 w-3.5 mr-2" />
@@ -401,7 +417,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Takvimi Dışa Aktar (.ics)
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={resetDemoData} className="text-xs gap-2">
+                <DropdownMenuItem onClick={() => setDemoDialogOpen(true)} className="text-xs gap-2">
                   <RotateCcw className="h-3.5 w-3.5" />
                   {demoActionLabel}
                 </DropdownMenuItem>
@@ -473,6 +489,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button variant="destructive" onClick={handleConfirmClearAll}>
               Evet, Boş Başla
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Demo Verisi Onay Penceresi */}
+      <Dialog open={demoDialogOpen} onOpenChange={setDemoDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Demo verileri yüklensin mi?</DialogTitle>
+            <DialogDescription>
+              Mevcut tüm verilerin silinip yerine örnek demo verileri yazılacak. Bu işlem
+              geri alınamaz; istersen önce JSON yedek alabilirsin.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setDemoDialogOpen(false)}>
+              Vazgeç
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmDemo}>
+              Evet, Demo Verilerini Yükle
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* JSON Yedek Yükleme Onay Penceresi */}
+      <Dialog open={pendingImport !== null} onOpenChange={(open) => !open && setPendingImport(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Yedek yüklensin mi?</DialogTitle>
+            <DialogDescription>
+              Mevcut tüm verilerin silinip yerine yedek dosyasındaki veriler yazılacak. Bu
+              işlem geri alınamaz.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setPendingImport(null)}>
+              Vazgeç
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmImport}>
+              Evet, Yedeği Yükle
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Geçersiz Yedek Hata Penceresi */}
+      <Dialog open={importError !== null} onOpenChange={(open) => !open && setImportError(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Yedek yüklenemedi</DialogTitle>
+            <DialogDescription>
+              {importError} Mevcut verilerine dokunulmadı.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setImportError(null)}>Tamam</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

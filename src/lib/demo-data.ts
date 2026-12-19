@@ -7,12 +7,13 @@ import {
   TimeBlock,
   Transaction,
 } from '@/types';
+import { getLocalDateStr } from '@/lib/alerts';
 
 const today = new Date();
 const isoDay = (offsetDays = 0) => {
   const d = new Date(today);
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().split('T')[0];
+  return getLocalDateStr(d);
 };
 
 const todayAt = (hour: number, minute = 0) => {
